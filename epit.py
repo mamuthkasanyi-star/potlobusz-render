@@ -234,7 +234,7 @@ def ember(fajl, nev):
         if o.parent is rig: jo.append(o)
         else: bpy.data.objects.remove(o, do_unlink=True)     # csontjelölő segédgömb
     rig.rotation_mode = 'XYZ'
-    m = {'vevo_no_kozepkoru': 1.23}.get(fajl, 1.0); rig.scale = (m, m, m)      # a GLB-ben túl alacsony
+    m = {'vevo_no_kozepkoru': 1.23, 'vevo_no_idos': 1.17}.get(fajl, 1.0); rig.scale = (m, m, m)      # a GLB-ben túl alacsony
     return rig, jo
 def lathato(objs, t0, t1):
     for o in objs:
@@ -274,6 +274,38 @@ for i, (fajl, dx) in enumerate((('vevo_no_kozepkoru', 0.0), ('vevo_ferfi_kozepko
     jaras(rig, 25.0, 30.0, 1.0, i * 9); lathato(objs, 25.0, 30.0)
     kulcs(rig, 25.0, (-2.6 + dx, -3.9, 0.02)); kulcs(rig, 30.0, (3.4 + dx, -3.7, 0.02))
 
+# ---------- sofőr és ülő utasok ----------
+from mathutils import Matrix
+def csont_x(rig, nev, fok):                       # csont forgatása a váz X tengelye körül
+    pb = rig.pose.bones[nev]; h = pb.head.copy()
+    pb.matrix = Matrix.Translation(h) @ Matrix.Rotation(math.radians(fok), 4, 'X') @ Matrix.Translation(-h) @ pb.matrix
+    bpy.context.view_layer.update()
+def ulo(fajl, nev, x, y, csipo_z, kez, fej=0):
+    rig, objs = ember(fajl, nev); rig.animation_data_clear()
+    for pb in rig.pose.bones: pb.matrix_basis = Matrix.Identity(4)
+    m = rig.scale[0]; rig.parent = gyoker
+    rig.location = (x, y, csipo_z - rig.data.bones['upperleg01.L'].head_local.z * m); rig.rotation_euler = (0, 0, math.radians(90))
+    bpy.context.view_layer.update()
+    for o in ('L', 'R'):
+        csont_x(rig, f'upperleg01.{o}', -82); csont_x(rig, f'lowerleg01.{o}', 78)
+    if fej: csont_x(rig, 'neck01', fej)
+    for jel, old in (('L', 1), ('R', -1)):
+        c = bpy.data.objects.new(f'{nev}_kez{jel}', None); sc.collection.objects.link(c); c.parent = gyoker
+        c.location = (x + kez[0], y + old * kez[1], csipo_z + kez[2])
+        ik = rig.pose.bones[f'lowerarm02.{jel}'].constraints.new('IK'); ik.target = c; ik.chain_count = 4
+sc.frame_set(1)
+def helyi(o): return gyoker.matrix_world.inverted() @ o.matrix_world.translation
+su = bpy.data.objects['busz_sofor_ules']
+p = helyi(su); ulo('vevo_ferfi_kozepkoru', 'sofor', p.x - 0.02, p.y, p.z + 0.56, (0.52, 0.2, 0.24))
+ulesek = {o.name: helyi(o) for o in bpy.data.objects if o.name.startswith(('busz_ules_B', 'busz_ules_J'))}
+bal = sorted((v for n, v in ulesek.items() if '_B' in n), key=lambda v: -v.x)
+jobb = sorted((v for n, v in ulesek.items() if '_J' in n), key=lambda v: -v.x)
+print('ULESEK bal', [round(v.x, 1) for v in bal], 'jobb', [round(v.x, 1) for v in jobb])
+for i, (fajl, sor, k, dy, fej) in enumerate((('vevo_ferfi_idos', bal, 1, -0.21, -32), ('vevo_no_idos', jobb, 1, 0.21, 0),
+        ('vevo_ferfi_fiatal', bal, 3, -0.2, 0), ('vevo_no_kozepkoru', jobb, 3, 0.2, 8), ('vevo_ferfi_kozepkoru', bal, 5, -0.2, 0))):
+    v = sor[min(k, len(sor) - 1)]
+    ulo(fajl, f'utas_{i}', v.x - 0.08, v.y + dy, v.z + 0.55, (0.36, 0.13, 0.08), fej)
+
 # ---------- világ és nap: hajnal, a nap lassan kel ----------
 w = bpy.data.worlds.new('hajnal'); sc.world = w; w.use_nodes = True; wn = w.node_tree
 env = wn.nodes.new('ShaderNodeTexEnvironment')
@@ -284,7 +316,7 @@ wn.links.new(env.outputs['Color'], hajn.inputs[6]); wn.links.new(hajn.outputs[2]
 for t, fac, col in [(0, 1.0, (1.0, 0.42, 0.28)), (120, 0.8, (1.0, 0.6, 0.45)), (241, 0.55, (1.0, 0.8, 0.7))]:
     hajn.inputs[0].default_value = fac; hajn.inputs[0].keyframe_insert('default_value', frame=f(t))
     hajn.inputs[7].default_value = (*col, 1); hajn.inputs[7].keyframe_insert('default_value', frame=f(t))
-for t, s in [(0, 0.12), (120, 0.35), (241, 0.6)]:
+for t, s in [(0, 0.22), (120, 0.38), (241, 0.6)]:
     bg.inputs['Strength'].default_value = s; bg.inputs['Strength'].keyframe_insert('default_value', frame=f(t))
 nap_d = bpy.data.lights.new('nap', 'SUN'); nap_d.angle = math.radians(1.2)
 nap = bpy.data.objects.new('nap', nap_d); sc.collection.objects.link(nap)
@@ -316,16 +348,16 @@ K = {
  'nyito2':  kamera('K_nyito2', 32, (24, -8, 1.6), busz_kozep),
  'erkezes': kamera('K_erkezes', 38, (MEG2 + 24, -8, 1.6), busz_kozep),
  'megallo': kamera('K_megallo', 35, (14, -9, 1.7), busz_eleje),                # megálló, ajtó
- 'kiseri':  kamera('K_kiseri', 28, (1.0, -11, 2.2), busz_kozep, gyoker),        # mellette halad
+ 'kiseri':  kamera('K_kiseri', 28, (13, -10, 2.4), busz_kozep, gyoker),        # mellette halad
  'elol':    kamera('K_elol', 30, (18, -3.5, 2.0), busz_eleje, gyoker),          # elölről, menet közben
  'sofor':   kamera('K_sofor', 22, (3.6, -0.2, 2.25), cel_ures('cel_ut', (40, -0.5, 1.6), gyoker), gyoker),
- 'utaster': kamera('K_utaster', 18, (-5.5, 0.6, 2.2), cel_ures('cel_elore', (5, -0.4, 1.8), gyoker), gyoker),
+ 'utaster': kamera('K_utaster', 20, (3.75, -0.1, 2.3), cel_ures('cel_utasok', (-2.5, 0, 1.7), gyoker), gyoker),
  'magas':   kamera('K_magas', 35, (-40, -60, 30), busz_kozep, gyoker),          # drón-szerű
  'vonat':   kamera('K_vonat', 24, (-17, -12, 5.5), cel_ures('cel_vonat2', (5, 8, 1.6), gyoker), gyoker),
  'atjaro':  kamera('K_atjaro', 28, (ATJ - 30, -14, 2.0), cel_ures('cel_atj', (ATJ, 0, 2.5))),
  'hatul':   kamera('K_hatul', 30, (-22, -4, 2.2), busz_hatul, gyoker),
  'fust':    kamera('K_fust', 26, (-14, -9, 1.6), busz_hatul, gyoker),
- 'vege':    kamera('K_vege', 32, (MEG2 + 24, -11, 2.4), cel_ures('cel_vege', (MEG2 + 1, -1.75, 1.6))),
+ 'vege':    kamera('K_vege', 32, (MEG2 + 16, -12, 2.4), cel_ures('cel_vege', (MEG2 + 1, -1.75, 1.6))),
 }
 vagas = [  # (kezdés s, kamera) – vágás az ütemre / sor elejére
  (0, 'nyito'), (12, 'magas'), (20, 'nyito2'), (26, 'megallo'), (30, 'sofor'), (34, 'utaster'),
