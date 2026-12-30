@@ -24,7 +24,8 @@ jobs:
           [[ $SZELET =~ ^[0-9]+$ ]] || exit 1
           V=5784; N=20; H=$(( (V+N-1)/N )); A=$((1+SZELET*H)); B=$((A+H-1)); [ $B -gt $V ] && B=$V
           mkdir -p ki
-          blender-5.2.6-linux-x64/blender -b -P epit.py -o "$PWD/ki/k_#####" -F PNG -s $A -e $B -a
+          timeout 320m blender-5.2.6-linux-x64/blender -b -P epit.py -o "$PWD/ki/k_#####" -F PNG -s $A -e $B -a || echo 'idotullepes vagy hiba: a kesz kockakat mentem'
           ffmpeg -y -framerate 24 -start_number $A -i ki/k_%05d.png -c:v libx264 -preset slow -crf 14 -pix_fmt yuv420p "resz_$(printf %02d $SZELET).mp4"
       - uses: actions/upload-artifact@v4
+        if: always()
         with: {name: 'resz-${{ matrix.szelet }}', path: 'resz_*.mp4', retention-days: 14}
