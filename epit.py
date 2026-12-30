@@ -255,7 +255,7 @@ sc.frame_start, sc.frame_end = 1, VEG; r.fps = FPS
 r.resolution_x, r.resolution_y, r.resolution_percentage = 720, 1280, 100
 try: r.engine = 'CYCLES'
 except TypeError: pass
-sc.cycles.device = 'CPU'; sc.cycles.samples = 48; sc.cycles.use_denoising = True
+sc.cycles.device = 'CPU'; sc.cycles.samples = 32; sc.cycles.use_denoising = True
 sc.cycles.max_bounces = 6; sc.cycles.volume_bounces = 0
 r.use_motion_blur = True; r.motion_blur_shutter = 0.5
 r.use_persistent_data = True
