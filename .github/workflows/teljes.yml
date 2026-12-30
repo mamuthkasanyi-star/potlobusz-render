@@ -1,0 +1,30 @@
+name: teljes-video
+on:
+  workflow_dispatch:
+    inputs:
+      szeletek: {description: 'hány részre (max 20)', default: '20'}
+permissions: {contents: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix: {szelet: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Blender 5.2 LTS + ffmpeg
+        run: |
+          curl -sSL https://download.blender.org/release/Blender5.2/blender-5.2.6-linux-x64.tar.xz | tar xJ
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6
+      - name: Jelenet felépítése és szelet renderelése
+        env: {SZELET: '${{ matrix.szelet }}'}
+        run: |
+          [[ $SZELET =~ ^[0-9]+$ ]] || exit 1
+          V=5784; N=20; H=$(( (V+N-1)/N )); A=$((1+SZELET*H)); B=$((A+H-1)); [ $B -gt $V ] && B=$V
+          mkdir -p ki
+          blender-5.2.6-linux-x64/blender -b -P epit.py -o "$PWD/ki/k_#####" -F PNG -s $A -e $B -a
+          ffmpeg -y -framerate 24 -start_number $A -i ki/k_%05d.png -c:v libx264 -preset slow -crf 14 -pix_fmt yuv420p "resz_$(printf %02d $SZELET).mp4"
+      - uses: actions/upload-artifact@v4
+        with: {name: 'resz-${{ matrix.szelet }}', path: 'resz_*.mp4', retention-days: 14}
