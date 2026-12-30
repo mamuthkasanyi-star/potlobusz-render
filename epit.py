@@ -6,7 +6,7 @@ from mathutils import Vector
 FPS = 24
 HOSSZ = 241.0                      # dal hossza (s)
 VEG = int(HOSSZ * FPS)             # 5784
-GY = os.path.dirname(os.path.abspath(__file__))
+GY = os.environ.get('GYOKER') or os.path.dirname(os.path.abspath(__file__))
 random.seed(848)
 
 def f(t): return max(1, int(round(t * FPS)) + 1)
@@ -118,6 +118,8 @@ from mathutils import noise as _zaj
 for v in korona.data.vertices:
     v.co *= 1 + 0.35 * _zaj.noise(v.co * 0.9) + 0.22 * _zaj.noise(v.co * 3.1)
     v.co.z *= 1.15
+for q in korona.data.polygons: q.use_smooth = True
+foltos(M_FA, (0.025, 0.055, 0.012), (0.10, 0.15, 0.04), 2.2)
 korona.data.materials.append(M_FA)
 bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.25, depth=3, location=(0, 0, -50)); torzs = bpy.context.object
 torzs.data.materials.append(M_TORZS)
@@ -390,9 +392,13 @@ utas('u3', 'vevo_no_fiatal', jobb, 4, False); utas('u4', 'vevo_no_kozepkoru', ba
 def kezbe(nev, dx=0.26, dy=0.05, dz=-0.17):       # jobb kéz az arc elé; visszaadja a kéz célpontját
     x, y, z = HELY[nev]; c = bpy.data.objects[f'{nev}_kezR']; c.location = (x + dx, y - dy, z + dz); return c
 c = kezbe('tojasos'); gomb('tojas', (0.02, 0.05, 0.07), 0.028, M_TOJ, (1, 1, 1.3), c)
-c = kezbe('marika', 0.34, 0.02, -0.22)
-for i in range(9):                                 # ívelt kolbász
-    a_ = -0.9 + i * 0.225; gomb(f'kolb{i}', (0.02, 0.17 * math.sin(a_), 0.10 + 0.10 * math.cos(a_)), 0.026, M_KOLB, (1, 1.35, 1.1), c)
+c = kezbe('marika', 0.27, 0.07, -0.11)
+cu = bpy.data.curves.new('kolbasz', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 0.019; cu.bevel_resolution = 6; cu.use_fill_caps = True
+sp = cu.splines.new('POLY'); sp.points.add(24)      # egy szál ívelt kolbász a kézben
+for i, q in enumerate(sp.points):
+    a_ = -1.0 + i / 12; q.co = (0.03, 0.05 + 0.15 * math.sin(a_), 0.20 - 0.15 * math.cos(a_), 1)
+    q.radius = min(1.0, 0.35 + 0.35 * min(i, 24 - i))
+cu.materials.append(M_KOLB); ko = bpy.data.objects.new('kolbasz', cu); sc.collection.objects.link(ko); ko.parent = c
 c = kezbe('palinkas', 0.30, 0.03, -0.16)
 henger('uveg_test', 0.036, 0.17, M_UVEG, c, (0.02, 0.06, 0.07)); henger('uveg_nyak', 0.013, 0.09, M_UVEG, c, (0.02, 0.06, 0.19)); henger('dugo', 0.015, 0.025, M_BOR, c, (0.02, 0.06, 0.24))
 # krumpliszsák az ablaknál
