@@ -5,6 +5,7 @@ on:
       jelenet: {description: 'blend fájl a jelenetek/ alatt', default: 'proba10mp.blend'}
       kezdo:   {description: 'első képkocka', default: '1'}
       veg:     {description: 'utolsó képkocka', default: '240'}
+permissions: {contents: read}
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -14,16 +15,20 @@ jobs:
       matrix: {szelet: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]}
     steps:
       - uses: actions/checkout@v4
+        with: {persist-credentials: false}
       - name: Blender 5.2 LTS
         run: |
           curl -sSL https://download.blender.org/release/Blender5.2/blender-5.2.6-linux-x64.tar.xz | tar xJ
           sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6
       - name: Renderelés (szelet)
+        env: {KEZDO: '${{ inputs.kezdo }}', VEG: '${{ inputs.veg }}', JELENET: '${{ inputs.jelenet }}', SZELET: '${{ matrix.szelet }}'}
         run: |
-          K=${{ inputs.kezdo }}; V=${{ inputs.veg }}; N=20; S=${{ matrix.szelet }}
+          [[ $KEZDO =~ ^[0-9]+$ && $VEG =~ ^[0-9]+$ && $SZELET =~ ^[0-9]+$ ]] || exit 1
+          [[ $JELENET =~ ^[A-Za-z0-9_-]+\.blend$ ]] || exit 1
+          K=$KEZDO; V=$VEG; N=20; S=$SZELET
           H=$(( (V-K+1+N-1)/N )); A=$((K+S*H)); B=$((A+H-1)); [ $B -gt $V ] && B=$V
           [ $A -gt $V ] && exit 0
           mkdir -p ki
-          blender-5.2.6-linux-x64/blender -b jelenetek/${{ inputs.jelenet }} -o "//../ki/kocka_####" -F PNG -s $A -e $B -a -- --cycles-device CPU
+          blender-5.2.6-linux-x64/blender -b "jelenetek/$JELENET" -o "//../ki/kocka_####" -F PNG -s $A -e $B -a -- --cycles-device CPU
       - uses: actions/upload-artifact@v4
         with: {name: 'kockak-${{ matrix.szelet }}', path: ki/, retention-days: 7}
