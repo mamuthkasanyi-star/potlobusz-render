@@ -2,7 +2,7 @@ name: teljes-video
 on:
   workflow_dispatch:
     inputs:
-      szeletek: {description: 'hány részre (max 20)', default: '20'}
+      szeletek: {description: 'renderelendő szeletek JSON-listája (0-19), pl. [3,7]', default: '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]'}
 permissions: {contents: read}
 jobs:
   render:
@@ -10,7 +10,8 @@ jobs:
     timeout-minutes: 355
     strategy:
       fail-fast: false
-      matrix: {szelet: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]}
+      matrix:
+        szelet: ${{ fromJSON(inputs.szeletek) }}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -21,7 +22,7 @@ jobs:
       - name: Jelenet felépítése és szelet renderelése
         env: {SZELET: '${{ matrix.szelet }}'}
         run: |
-          [[ $SZELET =~ ^[0-9]+$ ]] || exit 1
+          [[ $SZELET =~ ^[0-9]+$ ]] && [ $((10#$SZELET)) -le 19 ] || exit 1
           V=5784; N=20; H=$(( (V+N-1)/N )); A=$((1+SZELET*H)); B=$((A+H-1)); [ $B -gt $V ] && B=$V
           mkdir -p ki
           timeout 320m blender-5.2.6-linux-x64/blender -b -P epit.py -o "$PWD/ki/k_#####" -F PNG -s $A -e $B -a || echo 'idotullepes vagy hiba: a kesz kockakat mentem'
