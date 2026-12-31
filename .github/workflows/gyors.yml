@@ -1,0 +1,48 @@
+name: gyors-potlas
+on:
+  workflow_dispatch:
+    inputs:
+      szeletek: {description: 'pótolandó szeletek JSON-listája (0-19), pl. [4,12]', default: '[4,12]'}
+permissions: {contents: read}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        szelet: ${{ fromJSON(inputs.szeletek) }}
+        tized: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Blender 5.2 LTS
+        run: |
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o /tmp/b.tar.xz https://download.blender.org/release/Blender5.2/blender-5.2.6-linux-x64.tar.xz
+          tar xJf /tmp/b.tar.xz
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6
+      - name: Kockák renderelése
+        env: {SZELET: '${{ matrix.szelet }}', TIZED: '${{ matrix.tized }}'}
+        run: |
+          [[ $SZELET =~ ^[0-9]+$ ]] && [ $((10#$SZELET)) -le 19 ] || exit 1
+          A=$((1+SZELET*290+TIZED*29)); B=$((A+28)); [ $B -gt 5784 ] && B=5784
+          mkdir -p ki
+          [ $A -gt 5784 ] || blender-5.2.6-linux-x64/blender -b -P epit.py -o "$PWD/ki/k_#####" -F PNG -s $A -e $B -a
+      - uses: actions/upload-artifact@v4
+        with: {name: 'kocka-${{ matrix.szelet }}-${{ matrix.tized }}', path: 'ki/*.png', retention-days: 3, compression-level: 0}
+  fuz:
+    needs: render
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        szelet: ${{ fromJSON(inputs.szeletek) }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'kocka-${{ matrix.szelet }}-*', path: ki, merge-multiple: true}
+      - env: {SZELET: '${{ matrix.szelet }}'}
+        run: |
+          [[ $SZELET =~ ^[0-9]+$ ]] || exit 1
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          ffmpeg -y -framerate 24 -start_number $((1+SZELET*290)) -i ki/k_%05d.png -c:v libx264 -preset slow -crf 14 -pix_fmt yuv420p "resz_$(printf %02d $SZELET).mp4"
+      - uses: actions/upload-artifact@v4
+        with: {name: 'resz-${{ matrix.szelet }}', path: 'resz_*.mp4', retention-days: 14}
